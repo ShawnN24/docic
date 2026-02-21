@@ -1,6 +1,6 @@
-# [INSERT_PROJECT_NAME]
+# Documentation Chatbot
 
-[INSERT_PROJECT_DESCRIPTION - 2-3 sentences describing what the project does, who it's for, and the key problem it solves]
+An AI-powered chatbot that helps users find answers from project documentation. Built with AWS Amplify, Amazon Bedrock, and serverless architecture, it uses RAG (Retrieval Augmented Generation) to provide accurate, context-aware responses based on your docs folder content.
 
 ---
 
@@ -53,7 +53,7 @@ All work produced is open source. More information can be found in the GitHub re
 
 ## High Level Architecture
 
-[INSERT_ARCHITECTURE_OVERVIEW - Brief paragraph explaining the architecture, how components interact, and the overall system design]
+The application uses a serverless RAG architecture: documentation files uploaded to S3 are automatically processed by a Lambda function that chunks the text and generates embeddings using Amazon Bedrock Titan. These embeddings are stored in DynamoDB for fast retrieval. When users ask questions through the Next.js frontend, a chat Lambda function finds relevant documentation chunks using semantic search, then queries Claude 3.5 Sonnet with the context to generate accurate answers.
 
 ![Architecture Diagram](./docs/media/architecture.png)
 
@@ -74,9 +74,10 @@ For a detailed explanation of the architecture and architectural decisions, see 
 For complete deployment instructions, see the [Deployment Guide](./docs/deploymentGuide.md).
 
 **Quick Start:**
-1. [INSERT_QUICK_START_STEP_1]
-2. [INSERT_QUICK_START_STEP_2]
-3. [INSERT_QUICK_START_STEP_3]
+1. Install dependencies: `cd backend && npm install && cd ../frontend && npm install`
+2. Deploy backend: `cd backend && cdk deploy -c githubOwner=<owner> -c githubRepo=<repo> -c githubToken=<token>`
+3. Upload docs: `.\scripts\upload-docs.ps1 -BucketName <bucket-name-from-output>`
+4. Access the Amplify URL from the deployment outputs
 
 ---
 
@@ -105,11 +106,14 @@ For developers looking to extend or modify this project, see the [Modification G
 │   ├── bin/
 │   │   └── backend.ts
 │   ├── lambda/
-│   │   └── [INSERT_LAMBDA_FUNCTIONS]
+│   │   ├── process-docs/
+│   │   │   ├── index.py
+│   │   │   └── requirements.txt
+│   │   └── chat/
+│   │       ├── index.py
+│   │       └── requirements.txt
 │   ├── lib/
 │   │   └── backend-stack.ts
-│   ├── agent/
-│   │   └── [INSERT_AGENT_FILES]
 │   ├── cdk.json
 │   ├── package.json
 │   └── tsconfig.json
@@ -137,9 +141,9 @@ For developers looking to extend or modify this project, see the [Modification G
 
 1. **backend/** - Contains all backend infrastructure and serverless functions
    - `bin/` - CDK app entry point
-   - `lambda/` - AWS Lambda function handlers
-   - `lib/` - CDK stack definitions
-   - `agent/` - [INSERT_AGENT_DESCRIPTION]
+   - `lambda/process-docs/` - Processes uploaded docs, generates embeddings
+   - `lambda/chat/` - Handles chat API requests with RAG
+   - `lib/` - CDK stack definitions (S3, DynamoDB, Lambda, Amplify)
 
 2. **frontend/** - Next.js frontend application
    - `app/` - Next.js App Router pages and layouts
