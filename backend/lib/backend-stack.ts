@@ -4,6 +4,8 @@ import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as s3n from 'aws-cdk-lib/aws-s3-notifications';
+import * as apigateway from 'aws-cdk-lib/aws-apigateway';
+import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import { Construct } from 'constructs';
 import * as path from 'path';
 import * as os from 'os';
@@ -11,6 +13,11 @@ import * as os from 'os';
 export class RepoTemplateTestStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props?: cdk.StackProps) {
     super(scope, id, props);
+
+    // Get GitHub configuration from CDK context (optional for Amplify deployment)
+    const githubOwner = this.node.tryGetContext('githubOwner');
+    const githubRepo = this.node.tryGetContext('githubRepo');
+    const githubToken = this.node.tryGetContext('githubToken');
 
     // Detect host architecture for Lambda
     const hostArch = os.arch();
@@ -35,12 +42,24 @@ export class RepoTemplateTestStack extends cdk.Stack {
       removalPolicy: cdk.RemovalPolicy.RETAIN,
       encryption: dynamodb.TableEncryption.AWS_MANAGED,
     });
-    
-    // Enable point-in-time recovery using L1 construct to avoid deprecation warning
-    const cfnTable = docsTable.node.defaultChild as dynamodb.CfnTable;
-    cfnTable.pointInTimeRecoverySpecification = {
-      pointInTimeRecoveryEnabled: true,
-    };
+
+    // DynamoDB table for GitHub repository metadata
+    const reposTable = new dynamodb.Table(this, 'ReposTable', {
+      partitionKey: { name: 'pk', type: dynamodb.AttributeType.STRING },
+      sortKey: { name: 'sk', type: dynamodb.AttributeType.STRING },
+      billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+      removalPolicy: cdk.RemovalPolicy.RETAIN,
+      encryption: dynamodb.TableEncryption.AWS_MANAGED,
+    });
+
+    // Optional: Secrets Manager for GitHub token (can also use user-provided tokens)
+    // ADR: GitHub token storage strategy
+    // Rationale: Support both stored tokens (convenience) and user-provided tokens (security)
+    // Alternative: Require user tokens only (rejected - poor UX for single-user deployments)
+    const githubTokenSecret = new secretsmanager.Secret(this, 'GitHubTokenSecret', {
+      secretName: `${id}-github-token`,
+      description: 'GitHub Personal Access Token for repository access',
+    });
 
     // Lambda function to process documents (triggered by S3 uploads)
     const processDocsFunction = new lambda.Function(this, 'ProcessDocsFunction', {
@@ -76,6 +95,42 @@ export class RepoTemplateTestStack extends cdk.Stack {
       { prefix: 'docs/' }
     );
 
+    // Lambda function for GitHub repository sync
+    const githubSyncFunction = new lambda.Function(this, 'GitHubSyncFunction', {
+      runtime: lambda.Runtime.PYTHON_3_12,
+      handler: 'index.lambda_handler',
+      code: lambda.Code.fromAsset(path.join(__dirname, '..', 'lambda', 'github-sync')),
+      timeout: cdk.Duration.minutes(5),
+      architecture: lambdaArch,
+      environment: {
+        DOCS_BUCKET_NAME: docsBucket.bucketName,
+        REPOS_TABLE_NAME: reposTable.tableName,
+        GITHUB_TOKEN_SECRET_NAME: githubTokenSecret.secretName,
+      },
+    });
+
+    // Grant permissions to GitHub sync function
+    docsBucket.grantWrite(githubSyncFunction);
+    reposTable.grantReadWriteData(githubSyncFunction);
+    githubTokenSecret.grantRead(githubSyncFunction);
+
+    // Lambda function to list GitHub repositories
+    const listReposFunction = new lambda.Function(this, 'ListReposFunction', {
+      runtime: lambda.Runtime.PYTHON_3_12,
+      handler: 'index.lambda_handler',
+      code: lambda.Code.fromAsset(path.join(__dirname, '..', 'lambda', 'list-repos')),
+      timeout: cdk.Duration.seconds(30),
+      architecture: lambdaArch,
+      environment: {
+        REPOS_TABLE_NAME: reposTable.tableName,
+        GITHUB_TOKEN_SECRET_NAME: githubTokenSecret.secretName,
+      },
+    });
+
+    // Grant permissions to list repos function
+    reposTable.grantReadData(listReposFunction);
+    githubTokenSecret.grantRead(listReposFunction);
+
     // Lambda function for chat API
     const chatFunction = new lambda.Function(this, 'ChatFunction', {
       runtime: lambda.Runtime.PYTHON_3_12,
@@ -91,26 +146,37 @@ export class RepoTemplateTestStack extends cdk.Stack {
     // Grant permissions to chat function
     docsTable.grantReadData(chatFunction);
     
-    // ADR: Claude 3.5 Sonnet for chat responses
-    // Rationale: Best balance of quality, speed, and cost for conversational AI
+    // ADR: Claude 3.5 Sonnet V2 for chat responses
+    // Rationale: Latest version with improved performance and capabilities
     // Alternative: Claude 3 Opus (rejected - higher cost, overkill for docs Q&A)
     chatFunction.addToRolePolicy(new iam.PolicyStatement({
       actions: ['bedrock:InvokeModel'],
       resources: [
-        `arn:aws:bedrock:${this.region}::foundation-model/anthropic.claude-3-5-sonnet-20240620-v1:0`,
+        `arn:aws:bedrock:${this.region}::foundation-model/anthropic.claude-3-5-sonnet-20241022-v2:0`,
         `arn:aws:bedrock:${this.region}::foundation-model/amazon.titan-embed-text-v2:0`,
       ],
     }));
 
-    // Create Function URL for chat API
-    const chatFunctionUrl = chatFunction.addFunctionUrl({
-      authType: lambda.FunctionUrlAuthType.NONE,
-      cors: {
-        allowedOrigins: ['*'],
-        allowedMethods: [lambda.HttpMethod.POST, lambda.HttpMethod.OPTIONS],
-        allowedHeaders: ['Content-Type', 'Authorization'],
+    // Create API Gateway REST API
+    const api = new apigateway.RestApi(this, 'ChatApi', {
+      restApiName: 'Documentation Chatbot API',
+      description: 'API for documentation chatbot with GitHub integration',
+      defaultCorsPreflightOptions: {
+        allowOrigins: apigateway.Cors.ALL_ORIGINS,
+        allowMethods: apigateway.Cors.ALL_METHODS,
+        allowHeaders: ['Content-Type', 'Authorization'],
       },
     });
+
+    // API endpoints
+    const chatIntegration = new apigateway.LambdaIntegration(chatFunction);
+    api.root.addResource('chat').addMethod('POST', chatIntegration);
+
+    const githubSyncIntegration = new apigateway.LambdaIntegration(githubSyncFunction);
+    api.root.addResource('github-sync').addMethod('POST', githubSyncIntegration);
+
+    const listReposIntegration = new apigateway.LambdaIntegration(listReposFunction);
+    api.root.addResource('repos').addMethod('POST', listReposIntegration);
 
     // Outputs
     new cdk.CfnOutput(this, 'DocsBucketName', {
@@ -123,9 +189,29 @@ export class RepoTemplateTestStack extends cdk.Stack {
       description: 'DynamoDB table for document metadata',
     });
 
+    new cdk.CfnOutput(this, 'ReposTableName', {
+      value: reposTable.tableName,
+      description: 'DynamoDB table for GitHub repository metadata',
+    });
+
     new cdk.CfnOutput(this, 'ChatApiUrl', {
-      value: chatFunctionUrl.url,
+      value: api.url + 'chat',
       description: 'Chat API endpoint URL - use this in your frontend NEXT_PUBLIC_CHAT_API_URL',
+    });
+
+    new cdk.CfnOutput(this, 'GitHubSyncApiUrl', {
+      value: api.url + 'github-sync',
+      description: 'GitHub sync API endpoint URL - use this in your frontend NEXT_PUBLIC_GITHUB_SYNC_API_URL',
+    });
+
+    new cdk.CfnOutput(this, 'ListReposApiUrl', {
+      value: api.url + 'repos',
+      description: 'List repos API endpoint URL - use this in your frontend NEXT_PUBLIC_LIST_REPOS_API_URL',
+    });
+
+    new cdk.CfnOutput(this, 'GitHubTokenSecretName', {
+      value: githubTokenSecret.secretName,
+      description: 'Secrets Manager secret name for GitHub token (optional - can use user-provided tokens)',
     });
   }
 }

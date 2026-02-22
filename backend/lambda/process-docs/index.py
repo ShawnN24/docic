@@ -3,6 +3,7 @@ import boto3
 import os
 from typing import List, Dict
 from urllib.parse import unquote_plus
+from decimal import Decimal
 
 # AWS clients at module level for reuse across warm invocations
 s3_client = boto3.client('s3')
@@ -46,12 +47,15 @@ def lambda_handler(event, context):
                 # Generate embedding
                 embedding = generate_embedding(chunk)
                 
+                # Convert float embeddings to Decimal for DynamoDB
+                embedding_decimal = [Decimal(str(val)) for val in embedding]
+                
                 # Store in DynamoDB
                 table.put_item(Item={
                     'pk': f'DOC#{key}',
                     'sk': f'CHUNK#{idx:04d}',
                     'content': chunk,
-                    'embedding': embedding,
+                    'embedding': embedding_decimal,
                     'doc_key': key,
                     'chunk_index': idx,
                 })

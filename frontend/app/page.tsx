@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
+import RepoSelector from '@/components/RepoSelector';
 
 interface Message {
   role: 'user' | 'assistant';
@@ -12,6 +13,7 @@ export default function Home() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [showRepoSelector, setShowRepoSelector] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const scrollToBottom = () => {
@@ -72,13 +74,29 @@ export default function Home() {
   return (
     <div className="flex min-h-screen flex-col bg-zinc-50 dark:bg-zinc-900">
       <header className="border-b border-zinc-200 bg-white px-6 py-4 dark:border-zinc-800 dark:bg-zinc-950">
-        <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50">
-          Documentation Chatbot
-        </h1>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          Ask questions about the project documentation
-        </p>
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50">
+              Documentation Chatbot
+            </h1>
+            <p className="text-sm text-zinc-600 dark:text-zinc-400">
+              Ask questions about your GitHub repository documentation
+            </p>
+          </div>
+          <button
+            onClick={() => setShowRepoSelector(!showRepoSelector)}
+            className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
+          >
+            {showRepoSelector ? 'Hide' : 'Manage'} Repositories
+          </button>
+        </div>
       </header>
+
+      {showRepoSelector && (
+        <div className="border-b border-zinc-200 bg-white px-6 py-6 dark:border-zinc-800 dark:bg-zinc-950">
+          <RepoSelector onRepoSynced={() => setShowRepoSelector(false)} />
+        </div>
+      )}
 
       <main className="flex flex-1 flex-col overflow-hidden">
         <div className="flex-1 overflow-y-auto px-6 py-8">

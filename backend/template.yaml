@@ -1,6 +1,3 @@
-[WARNING] aws-cdk-lib.aws_dynamodb.TableOptions#pointInTimeRecovery is deprecated.
-  use `pointInTimeRecoverySpecification` instead
-  This API will be removed in the next major release.
 Resources:
   DocsBucketECEA003F:
     Type: AWS::S3::Bucket
@@ -17,7 +14,7 @@ Resources:
     UpdateReplacePolicy: Retain
     DeletionPolicy: Retain
     Metadata:
-      aws:cdk:path: RepoTemplateTestStack/DocsBucket/Resource
+      aws:cdk:path: DocsChatbotStack/DocsBucket/Resource
   DocsBucketPolicy7BCF1FB7:
     Type: AWS::S3::BucketPolicy
     Properties:
@@ -44,7 +41,7 @@ Resources:
                     - /*
         Version: "2012-10-17"
     Metadata:
-      aws:cdk:path: RepoTemplateTestStack/DocsBucket/Policy/Resource
+      aws:cdk:path: DocsChatbotStack/DocsBucket/Policy/Resource
   DocsBucketNotificationsDC13BBE9:
     Type: Custom::S3BucketNotifications
     Properties:
@@ -70,11 +67,11 @@ Resources:
       Managed: true
       SkipDestinationValidation: false
     DependsOn:
-      - DocsBucketAllowBucketNotificationsToRepoTemplateTestStackProcessDocsFunction58E01ABCDC2B7407
+      - DocsBucketAllowBucketNotificationsToDocsChatbotStackProcessDocsFunction86E1044C1AD23804
       - DocsBucketPolicy7BCF1FB7
     Metadata:
-      aws:cdk:path: RepoTemplateTestStack/DocsBucket/Notifications/Resource
-  DocsBucketAllowBucketNotificationsToRepoTemplateTestStackProcessDocsFunction58E01ABCDC2B7407:
+      aws:cdk:path: DocsChatbotStack/DocsBucket/Notifications/Resource
+  DocsBucketAllowBucketNotificationsToDocsChatbotStackProcessDocsFunction86E1044C1AD23804:
     Type: AWS::Lambda::Permission
     Properties:
       Action: lambda:InvokeFunction
@@ -83,14 +80,13 @@ Resources:
           - ProcessDocsFunction9EBF9CC4
           - Arn
       Principal: s3.amazonaws.com
-      SourceAccount:
-        Ref: AWS::AccountId
+      SourceAccount: "756493389182"
       SourceArn:
         Fn::GetAtt:
           - DocsBucketECEA003F
           - Arn
     Metadata:
-      aws:cdk:path: RepoTemplateTestStack/DocsBucket/AllowBucketNotificationsToRepoTemplateTestStackProcessDocsFunction58E01ABC
+      aws:cdk:path: DocsChatbotStack/DocsBucket/AllowBucketNotificationsToDocsChatbotStackProcessDocsFunction86E1044C
   DocsTableB13D5617:
     Type: AWS::DynamoDB::Table
     Properties:
@@ -112,7 +108,7 @@ Resources:
     UpdateReplacePolicy: Retain
     DeletionPolicy: Retain
     Metadata:
-      aws:cdk:path: RepoTemplateTestStack/DocsTable/Resource
+      aws:cdk:path: DocsChatbotStack/DocsTable/Resource
   ProcessDocsFunctionServiceRoleC1E183B3:
     Type: AWS::IAM::Role
     Properties:
@@ -130,7 +126,7 @@ Resources:
               - Ref: AWS::Partition
               - :iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
     Metadata:
-      aws:cdk:path: RepoTemplateTestStack/ProcessDocsFunction/ServiceRole/Resource
+      aws:cdk:path: DocsChatbotStack/ProcessDocsFunction/ServiceRole/Resource
   ProcessDocsFunctionServiceRoleDefaultPolicy6D236E76:
     Type: AWS::IAM::Policy
     Properties:
@@ -172,26 +168,20 @@ Resources:
                     - /*
           - Action: bedrock:InvokeModel
             Effect: Allow
-            Resource:
-              Fn::Join:
-                - ""
-                - - "arn:aws:bedrock:"
-                  - Ref: AWS::Region
-                  - ::foundation-model/amazon.titan-embed-text-v2:0
+            Resource: arn:aws:bedrock:us-west-2::foundation-model/amazon.titan-embed-text-v2:0
         Version: "2012-10-17"
       PolicyName: ProcessDocsFunctionServiceRoleDefaultPolicy6D236E76
       Roles:
         - Ref: ProcessDocsFunctionServiceRoleC1E183B3
     Metadata:
-      aws:cdk:path: RepoTemplateTestStack/ProcessDocsFunction/ServiceRole/DefaultPolicy/Resource
+      aws:cdk:path: DocsChatbotStack/ProcessDocsFunction/ServiceRole/DefaultPolicy/Resource
   ProcessDocsFunction9EBF9CC4:
     Type: AWS::Lambda::Function
     Properties:
       Architectures:
         - x86_64
       Code:
-        S3Bucket:
-          Fn::Sub: cdk-hnb659fds-assets-${AWS::AccountId}-${AWS::Region}
+        S3Bucket: cdk-hnb659fds-assets-756493389182-us-west-2
         S3Key: d5f1f7be188f73daae8e5e2c70bc4f33466296638599867a220ae24d60586266.zip
       Environment:
         Variables:
@@ -210,7 +200,7 @@ Resources:
       - ProcessDocsFunctionServiceRoleDefaultPolicy6D236E76
       - ProcessDocsFunctionServiceRoleC1E183B3
     Metadata:
-      aws:cdk:path: RepoTemplateTestStack/ProcessDocsFunction/Resource
+      aws:cdk:path: DocsChatbotStack/ProcessDocsFunction/Resource
       aws:asset:path: asset.d5f1f7be188f73daae8e5e2c70bc4f33466296638599867a220ae24d60586266
       aws:asset:is-bundled: false
       aws:asset:property: Code
@@ -226,7 +216,7 @@ Resources:
     UpdateReplacePolicy: Retain
     DeletionPolicy: Retain
     Metadata:
-      aws:cdk:path: RepoTemplateTestStack/ProcessDocsFunction/LogGroup/Resource
+      aws:cdk:path: DocsChatbotStack/ProcessDocsFunction/LogGroup/Resource
   BucketNotificationsHandler050a0587b7544547bf325f094a3db834RoleB6FB88EC:
     Type: AWS::IAM::Role
     Properties:
@@ -244,7 +234,7 @@ Resources:
               - Ref: AWS::Partition
               - :iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
     Metadata:
-      aws:cdk:path: RepoTemplateTestStack/BucketNotificationsHandler050a0587b7544547bf325f094a3db834/Role/Resource
+      aws:cdk:path: DocsChatbotStack/BucketNotificationsHandler050a0587b7544547bf325f094a3db834/Role/Resource
   BucketNotificationsHandler050a0587b7544547bf325f094a3db834RoleDefaultPolicy2CF63D36:
     Type: AWS::IAM::Policy
     Properties:
@@ -261,7 +251,7 @@ Resources:
       Roles:
         - Ref: BucketNotificationsHandler050a0587b7544547bf325f094a3db834RoleB6FB88EC
     Metadata:
-      aws:cdk:path: RepoTemplateTestStack/BucketNotificationsHandler050a0587b7544547bf325f094a3db834/Role/DefaultPolicy/Resource
+      aws:cdk:path: DocsChatbotStack/BucketNotificationsHandler050a0587b7544547bf325f094a3db834/Role/DefaultPolicy/Resource
   BucketNotificationsHandler050a0587b7544547bf325f094a3db8347ECC3691:
     Type: AWS::Lambda::Function
     Properties:
@@ -389,7 +379,7 @@ Resources:
       - BucketNotificationsHandler050a0587b7544547bf325f094a3db834RoleDefaultPolicy2CF63D36
       - BucketNotificationsHandler050a0587b7544547bf325f094a3db834RoleB6FB88EC
     Metadata:
-      aws:cdk:path: RepoTemplateTestStack/BucketNotificationsHandler050a0587b7544547bf325f094a3db834/Resource
+      aws:cdk:path: DocsChatbotStack/BucketNotificationsHandler050a0587b7544547bf325f094a3db834/Resource
   ChatFunctionServiceRole544D50A9:
     Type: AWS::IAM::Role
     Properties:
@@ -407,7 +397,7 @@ Resources:
               - Ref: AWS::Partition
               - :iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
     Metadata:
-      aws:cdk:path: RepoTemplateTestStack/ChatFunction/ServiceRole/Resource
+      aws:cdk:path: DocsChatbotStack/ChatFunction/ServiceRole/Resource
   ChatFunctionServiceRoleDefaultPolicy8AB4563A:
     Type: AWS::IAM::Policy
     Properties:
@@ -431,30 +421,21 @@ Resources:
           - Action: bedrock:InvokeModel
             Effect: Allow
             Resource:
-              - Fn::Join:
-                  - ""
-                  - - "arn:aws:bedrock:"
-                    - Ref: AWS::Region
-                    - ::foundation-model/amazon.titan-embed-text-v2:0
-              - Fn::Join:
-                  - ""
-                  - - "arn:aws:bedrock:"
-                    - Ref: AWS::Region
-                    - ::foundation-model/anthropic.claude-3-5-sonnet-20240620-v1:0
+              - arn:aws:bedrock:us-west-2::foundation-model/amazon.titan-embed-text-v2:0
+              - arn:aws:bedrock:us-west-2::foundation-model/anthropic.claude-3-5-sonnet-20240620-v1:0
         Version: "2012-10-17"
       PolicyName: ChatFunctionServiceRoleDefaultPolicy8AB4563A
       Roles:
         - Ref: ChatFunctionServiceRole544D50A9
     Metadata:
-      aws:cdk:path: RepoTemplateTestStack/ChatFunction/ServiceRole/DefaultPolicy/Resource
+      aws:cdk:path: DocsChatbotStack/ChatFunction/ServiceRole/DefaultPolicy/Resource
   ChatFunction3D7C447E:
     Type: AWS::Lambda::Function
     Properties:
       Architectures:
         - x86_64
       Code:
-        S3Bucket:
-          Fn::Sub: cdk-hnb659fds-assets-${AWS::AccountId}-${AWS::Region}
+        S3Bucket: cdk-hnb659fds-assets-756493389182-us-west-2
         S3Key: b93429fbaa798725f3fbcbb61c00bafca46659d17c3a21d6fdf4ae47e0a19b85.zip
       Environment:
         Variables:
@@ -471,7 +452,7 @@ Resources:
       - ChatFunctionServiceRoleDefaultPolicy8AB4563A
       - ChatFunctionServiceRole544D50A9
     Metadata:
-      aws:cdk:path: RepoTemplateTestStack/ChatFunction/Resource
+      aws:cdk:path: DocsChatbotStack/ChatFunction/Resource
       aws:asset:path: asset.b93429fbaa798725f3fbcbb61c00bafca46659d17c3a21d6fdf4ae47e0a19b85
       aws:asset:is-bundled: false
       aws:asset:property: Code
@@ -487,7 +468,7 @@ Resources:
     UpdateReplacePolicy: Retain
     DeletionPolicy: Retain
     Metadata:
-      aws:cdk:path: RepoTemplateTestStack/ChatFunction/LogGroup/Resource
+      aws:cdk:path: DocsChatbotStack/ChatFunction/LogGroup/Resource
   ChatFunctionFunctionUrl85FDC611:
     Type: AWS::Lambda::Url
     Properties:
@@ -506,7 +487,7 @@ Resources:
           - ChatFunction3D7C447E
           - Arn
     Metadata:
-      aws:cdk:path: RepoTemplateTestStack/ChatFunction/FunctionUrl/Resource
+      aws:cdk:path: DocsChatbotStack/ChatFunction/FunctionUrl/Resource
   ChatFunctioninvokefunctionurlE2D45C7F:
     Type: AWS::Lambda::Permission
     Properties:
@@ -518,158 +499,31 @@ Resources:
       FunctionUrlAuthType: NONE
       Principal: "*"
     Metadata:
-      aws:cdk:path: RepoTemplateTestStack/ChatFunction/invoke-function-url
+      aws:cdk:path: DocsChatbotStack/ChatFunction/invoke-function-url
   CDKMetadata:
     Type: AWS::CDK::Metadata
     Properties:
-      Analytics: v2:deflate64:H4sIAAAAAAAA/91VbWvbMBD+LdPHonp9YfuQb27ndWVN4sUOY5gQFOniqJUlI8kpRvi/D/mtKWXZGB2FfZJ1z+nuuedO8kVwcf4hOHtHHs0pZQ+ngm8Cl1hCHzB5NGtnLgN3VdEHsJlDILdKU0iSOzSxugKMNBRqT0SsBKc1miANlnCJMKJKGzTJHCJCqEdgU7A7xbwJ3UQpwihepmiFB3iuec6lQRN0gkbjFyAMdGdsVg12iDB2rbRZVAJeNThukRO0alb4eiu7gnG3dLVlDm3abc/mya3De+crYiBbNViQYsNI4K63MgZdcGO4kvhzJanlSmYO6UpaXkDPaUckE6D7HVVsALyPquxAXdMdt0BtpQcHkHuulSxA9sw6laJDczZW9zvwbVi1Yg7ajCIttcgc2va7IVdld2ld+jyz+SwaB80d7fXBfMTzxA/IPE5v57PkYEiezUNHaalFg1ktSaHYJnAp2QjIHCqJttxz+gq1zyzJqJjtqCV+oozS9rjHhgvBZT7thI3DH+s4WqwX0bdl1JL85eUqFZf2Vqa8gAVQtQddDxcSJNV12SsWfk/W03AW3kSf+pFta2gwJ0XgFqothxhTFcCuWqal5pLykoiQUlXJscWtjz8QPnWjwaggkuTAWoYcugt/aKtDLZ9f31TFQ4qhrsz1qLWE7m6l4BJGbBzbo+DxuMfRvy6/jz09rPfNFPivm9iOrieO+8fY1zOES5VHXmR5aWYsscSCf33Ms+n4Y/Orpf3H/Fu9OqkabC7XxBiwJgj9goXKTeDuVH6jVVVmDon+cza8Uj7sS2MbdDjWNG1LwKhKU8DDx/Cmj/9T3OZMLMm5zP2ReWXLyjZYKgbBvXm/vzgLzj8GZ+/uDeen/f8nWHTrTyXE7YydCAAA
+      Analytics: v2:deflate64:H4sIAAAAAAAA/91VXW/bIBT9LeWxol4/tD3kze28rlqTeLGjabKiiMCNQ4shAtwqQv7vFfijqapl09Sp0p6Aey/3nns4wHl0fvYxOj0ij+aEsvsTwVeRyyyh95g8mqUzF5G7rOk92MIhkGulKWTZLRpZXQNGGir1QESqBKc7NEIaLOESYUSVNmhUOESEUI/AxmA3inkTuk5yhFE6z9EC9+6p5iWXBo3QMRqMX4Ew0K2xWTTYIcLYldJmVgt40+Q4eI7Rolngq7VsG8bt0PZWOLQKyw7Nc1jr74IviYFi0WBBqhUjkbtayxR0xY3hSuIvtaSWK1k4pGtpeQUdpg2RTIDuVlSx3uFjVG176JpuuAVqa90HgHzgWskKZIesZSnZNxdDd79zvg+qQGbPzUDSXIvCoXW36mvVdpPvtr7OZDpJBqG5g2e9p490mnmBTNP8ZjrJ9kTyQg8tpLkWDWY7SSrFVpHLyUpA4dCWaMs9pm+w85UlGRizLbTMK8oobQ9HrLgQXJbjltg0/rlMk9lylnyfJwHkLy8XSKp3246W+Ee2HMeT+Dr53OkyAG0wJ1XkZipgJsbUFbDLAGeruaR8S0RMqarlcI4hxm+InylvMKqIJCWwAINDe6v3bbtYy5d3NFdpX6IHX7jOay2hmxspuITBN2jzoPNw3sPev26/yz3e7/fdGPivDzFI1wPH3Yvr++nT5cp7XlV5bWYss8SCf2LMC3X8sfnNyv5j/IGvlqoGm4slMQasiWI/YKFKE7lbVV5rVW8Lh0Q3nfRPkU/72hiS9tuaJhwJGFVrCrif9A/38GniUDOzpOSy9Fumtd3WtsFSMYjuzIeH89Po7FN0enRnOD/pPplo1o5Pq1CcpoIIAAA=
     Metadata:
-      aws:cdk:path: RepoTemplateTestStack/CDKMetadata/Default
-    Condition: CDKMetadataAvailable
+      aws:cdk:path: DocsChatbotStack/CDKMetadata/Default
 Outputs:
   DocsBucketName:
     Description: S3 bucket for documentation storage
     Value:
       Ref: DocsBucketECEA003F
-    Export:
-      Name: DocsBucketName
   DocsTableName:
     Description: DynamoDB table for document metadata
     Value:
       Ref: DocsTableB13D5617
-    Export:
-      Name: DocsTableName
   ChatApiUrl:
     Description: Chat API endpoint URL - use this in your frontend NEXT_PUBLIC_CHAT_API_URL
     Value:
       Fn::GetAtt:
         - ChatFunctionFunctionUrl85FDC611
         - FunctionUrl
-    Export:
-      Name: ChatApiUrl
-Conditions:
-  CDKMetadataAvailable:
-    Fn::Or:
-      - Fn::Or:
-          - Fn::Equals:
-              - Ref: AWS::Region
-              - af-south-1
-          - Fn::Equals:
-              - Ref: AWS::Region
-              - ap-east-1
-          - Fn::Equals:
-              - Ref: AWS::Region
-              - ap-northeast-1
-          - Fn::Equals:
-              - Ref: AWS::Region
-              - ap-northeast-2
-          - Fn::Equals:
-              - Ref: AWS::Region
-              - ap-northeast-3
-          - Fn::Equals:
-              - Ref: AWS::Region
-              - ap-south-1
-          - Fn::Equals:
-              - Ref: AWS::Region
-              - ap-south-2
-          - Fn::Equals:
-              - Ref: AWS::Region
-              - ap-southeast-1
-          - Fn::Equals:
-              - Ref: AWS::Region
-              - ap-southeast-2
-          - Fn::Equals:
-              - Ref: AWS::Region
-              - ap-southeast-3
-      - Fn::Or:
-          - Fn::Equals:
-              - Ref: AWS::Region
-              - ap-southeast-4
-          - Fn::Equals:
-              - Ref: AWS::Region
-              - ca-central-1
-          - Fn::Equals:
-              - Ref: AWS::Region
-              - ca-west-1
-          - Fn::Equals:
-              - Ref: AWS::Region
-              - cn-north-1
-          - Fn::Equals:
-              - Ref: AWS::Region
-              - cn-northwest-1
-          - Fn::Equals:
-              - Ref: AWS::Region
-              - eu-central-1
-          - Fn::Equals:
-              - Ref: AWS::Region
-              - eu-central-2
-          - Fn::Equals:
-              - Ref: AWS::Region
-              - eu-north-1
-          - Fn::Equals:
-              - Ref: AWS::Region
-              - eu-south-1
-          - Fn::Equals:
-              - Ref: AWS::Region
-              - eu-south-2
-      - Fn::Or:
-          - Fn::Equals:
-              - Ref: AWS::Region
-              - eu-west-1
-          - Fn::Equals:
-              - Ref: AWS::Region
-              - eu-west-2
-          - Fn::Equals:
-              - Ref: AWS::Region
-              - eu-west-3
-          - Fn::Equals:
-              - Ref: AWS::Region
-              - il-central-1
-          - Fn::Equals:
-              - Ref: AWS::Region
-              - me-central-1
-          - Fn::Equals:
-              - Ref: AWS::Region
-              - me-south-1
-          - Fn::Equals:
-              - Ref: AWS::Region
-              - sa-east-1
-          - Fn::Equals:
-              - Ref: AWS::Region
-              - us-east-1
-          - Fn::Equals:
-              - Ref: AWS::Region
-              - us-east-2
-          - Fn::Equals:
-              - Ref: AWS::Region
-              - us-west-1
-      - Fn::Equals:
-          - Ref: AWS::Region
-          - us-west-2
 Parameters:
   BootstrapVersion:
     Type: AWS::SSM::Parameter::Value<String>
     Default: /cdk-bootstrap/hnb659fds/version
     Description: Version of the CDK Bootstrap resources in this environment, automatically retrieved from SSM Parameter Store. [cdk:skip]
 
-
-NOTICES         (What's this? https://github.com/aws/aws-cdk/wiki/CLI-Notices)
-
-34892	CDK CLI will collect telemetry data on command usage starting at version 2.1100.0 (unless opted out)
-
-	Overview: We do not collect customer content and we anonymize the
-	          telemetry we do collect. See the attached issue for more
-	          information on what data is collected, why, and how to
-	          opt-out. Telemetry will NOT be collected for any CDK CLI
-	          version prior to version 2.1100.0 - regardless of
-	          opt-in/out. You can also preview the telemetry we will start
-	          collecting by logging it to a local file, by adding
-	          `--unstable=telemetry --telemetry-file=my/local/file` to any
-	          `cdk` command.
-
-	Affected versions: cli: >=2.0.0 <2.1100.0
-
-	More information at: https://github.com/aws/aws-cdk/issues/34892
-
-
-If you don’t want to see a notice anymore, use "cdk acknowledge <id>". For example, "cdk acknowledge 34892".

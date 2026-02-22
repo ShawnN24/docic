@@ -103,11 +103,14 @@ def generate_embedding(text: str) -> List[float]:
         raise
 
 
-def cosine_similarity(vec1: List[float], vec2: List[float]) -> float:
+def cosine_similarity(vec1: List[float], vec2: List) -> float:
     """Calculate cosine similarity between two vectors"""
-    dot_product = sum(a * b for a, b in zip(vec1, vec2))
+    # Convert vec2 to floats if it contains Decimals (from DynamoDB)
+    vec2_float = [float(x) for x in vec2]
+    
+    dot_product = sum(a * b for a, b in zip(vec1, vec2_float))
     magnitude1 = math.sqrt(sum(a * a for a in vec1))
-    magnitude2 = math.sqrt(sum(b * b for b in vec2))
+    magnitude2 = math.sqrt(sum(b * b for b in vec2_float))
     
     if magnitude1 == 0 or magnitude2 == 0:
         return 0.0
@@ -157,7 +160,7 @@ User Question: {user_query}
 Please provide a clear, concise answer based on the documentation provided."""
 
         response = bedrock_runtime.invoke_model(
-            modelId='anthropic.claude-3-5-sonnet-20240620-v1:0',
+            modelId='anthropic.claude-3-5-sonnet-20241022-v2:0',
             body=json.dumps({
                 'anthropic_version': 'bedrock-2023-05-31',
                 'max_tokens': 1000,

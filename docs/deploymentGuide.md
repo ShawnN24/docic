@@ -26,8 +26,7 @@ Before you deploy, you must have the following:
 
 ### Accounts
 - [ ] **AWS Account** - [Create an AWS Account](https://aws.amazon.com/)
-- [ ] **GitHub Account** with a repository for this project
-- [ ] **GitHub Personal Access Token** with repo permissions - [Create Token](https://github.com/settings/tokens)
+- [ ] **Amazon Bedrock model access** enabled for Claude 3.5 Sonnet and Titan Embeddings V2
 
 ### CLI Tools
 - [ ] **AWS CLI** (v2.x) - [Install AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html)
@@ -102,17 +101,9 @@ Before you deploy, you must have the following:
 
 ### Environment Configuration
 
-1. **Prepare GitHub Token**
+1. **No additional environment files needed**
    
-   Create a GitHub Personal Access Token with `repo` permissions:
-   - Go to GitHub Settings → Developer settings → Personal access tokens → Tokens (classic)
-   - Click "Generate new token (classic)"
-   - Select `repo` scope
-   - Copy the token (you'll need it for deployment)
-
-2. **No additional environment files needed**
-   
-   All configuration is passed via CDK context variables during deployment.
+   All configuration is managed through CDK deployment outputs.
 
 ---
 
@@ -132,12 +123,7 @@ Before you deploy, you must have the following:
 
 3. **Deploy the backend stack**
    ```bash
-   cdk deploy -c githubOwner=<your-username> -c githubRepo=<repo-name> -c githubToken=<your-token>
-   ```
-   
-   Example:
-   ```bash
-   cdk deploy -c githubOwner=johndoe -c githubRepo=docs-chatbot -c githubToken=ghp_xxxxxxxxxxxx
+   cdk deploy DocsChatbotStack
    ```
    
    When prompted:
@@ -148,15 +134,37 @@ Before you deploy, you must have the following:
    
    After deployment, save these outputs:
    - **DocsBucketName**: S3 bucket for documentation
-   - **ChatApiUrl**: Chat API endpoint
-   - **AmplifyAppUrl**: Frontend application URL
+   - **ChatApiUrl**: Chat API endpoint (use in frontend as NEXT_PUBLIC_CHAT_API_URL)
    - **DocsTableName**: DynamoDB table name
 
 ### Frontend Deployment
 
-The frontend is automatically deployed via AWS Amplify connected to your GitHub repository.
+The frontend needs to be deployed separately with the API URL from backend outputs.
 
-1. **Upload Documentation Files**
+1. **Update Frontend Environment**
+   
+   Create `.env.local` in the frontend directory:
+   ```bash
+   cd frontend
+   echo "NEXT_PUBLIC_CHAT_API_URL=<ChatApiUrl-from-output>" > .env.local
+   ```
+
+2. **Deploy to Vercel (Recommended)**
+   ```bash
+   npm install -g vercel
+   vercel --prod
+   ```
+   
+   Or connect your GitHub repo to Vercel and set the environment variable in the dashboard.
+
+3. **Alternative: Deploy to AWS Amplify**
+   - Go to AWS Amplify Console
+   - Connect your GitHub repository
+   - Set build settings for Next.js
+   - Add environment variable: `NEXT_PUBLIC_CHAT_API_URL=<your-api-url>`
+   - Deploy
+
+4. **Upload Documentation Files**
    
    After backend deployment, upload your docs to trigger processing:
    
@@ -170,16 +178,6 @@ The frontend is automatically deployed via AWS Amplify connected to your GitHub 
    chmod +x scripts/upload-docs.sh
    ./scripts/upload-docs.sh <DocsBucketName-from-output>
    ```
-
-2. **Monitor Amplify Build**
-   
-   - Go to AWS Console → Amplify → Your App
-   - Check build status under "Build history"
-   - Build should complete in 3-5 minutes
-
-3. **Access the Application**
-   
-   Use the `AmplifyAppUrl` from deployment outputs to access your chatbot.
 
 ---
 
@@ -212,7 +210,7 @@ The frontend is automatically deployed via AWS Amplify connected to your GitHub 
 
 1. **Access the application**
    
-   Navigate to the `AmplifyAppUrl` from deployment outputs
+   Navigate to your deployed frontend URL (Vercel or Amplify)
 
 2. **Test basic functionality**
    - [ ] Chat interface loads without errors
@@ -253,8 +251,8 @@ The frontend is automatically deployed via AWS Amplify connected to your GitHub 
 
 **Solution**:
 - Check build logs in AWS Console → Amplify → Build history
-- Verify environment variables are set (should be automatic)
-- Ensure GitHub token has correct permissions
+- Verify `NEXT_PUBLIC_CHAT_API_URL` environment variable is set
+- Ensure the API URL ends with `/chat` (e.g., `https://xxx.execute-api.us-west-2.amazonaws.com/prod/chat`)
 
 #### Issue: CDK Bootstrap Error
 **Symptoms**: Error message about CDK not being bootstrapped

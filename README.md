@@ -53,7 +53,7 @@ All work produced is open source. More information can be found in the GitHub re
 
 ## High Level Architecture
 
-The application uses a serverless RAG architecture: documentation files uploaded to S3 are automatically processed by a Lambda function that chunks the text and generates embeddings using Amazon Bedrock Titan. These embeddings are stored in DynamoDB for fast retrieval. When users ask questions through the Next.js frontend, a chat Lambda function finds relevant documentation chunks using semantic search, then queries Claude 3.5 Sonnet with the context to generate accurate answers.
+The application uses a serverless RAG architecture: documentation files uploaded to S3 are automatically processed by a Lambda function that chunks the text and generates embeddings using Amazon Bedrock Titan. These embeddings are stored in DynamoDB for fast retrieval. When users ask questions through the Next.js frontend, the chat API (via API Gateway) finds relevant documentation chunks using semantic search, then queries Claude 3.5 Sonnet with the context to generate accurate answers.
 
 ![Architecture Diagram](./docs/media/architecture.png)
 
@@ -75,9 +75,9 @@ For complete deployment instructions, see the [Deployment Guide](./docs/deployme
 
 **Quick Start:**
 1. Install dependencies: `cd backend && npm install && cd ../frontend && npm install`
-2. Deploy backend: `cd backend && cdk deploy -c githubOwner=<owner> -c githubRepo=<repo> -c githubToken=<token>`
+2. Deploy backend: `cd backend && cdk deploy DocsChatbotStack`
 3. Upload docs: `.\scripts\upload-docs.ps1 -BucketName <bucket-name-from-output>`
-4. Access the Amplify URL from the deployment outputs
+4. Update frontend with API URL and deploy separately (see deployment guide)
 
 ---
 
