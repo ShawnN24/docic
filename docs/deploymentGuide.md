@@ -1,6 +1,6 @@
 # Deployment Guide
 
-This guide provides step-by-step instructions for deploying [INSERT_PROJECT_NAME].
+This guide provides step-by-step instructions for deploying the Documentation Chatbot application.
 
 ---
 
@@ -26,14 +26,14 @@ Before you deploy, you must have the following:
 
 ### Accounts
 - [ ] **AWS Account** - [Create an AWS Account](https://aws.amazon.com/)
-- [ ] [INSERT_ADDITIONAL_ACCOUNT_REQUIREMENTS]
+- [ ] **Amazon Bedrock model access** enabled for Claude 3.5 Sonnet and Titan Embeddings V2
 
 ### CLI Tools
 - [ ] **AWS CLI** (v2.x) - [Install AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html)
 - [ ] **Node.js** (v18.x or later) - [Install Node.js](https://nodejs.org/)
 - [ ] **npm** (v9.x or later) - Included with Node.js
 - [ ] **AWS CDK** (v2.x) - Install via `npm install -g aws-cdk`
-- [ ] [INSERT_ADDITIONAL_CLI_TOOLS]
+- [ ] **Python** (v3.12 or later) - [Install Python](https://www.python.org/downloads/)
 
 ### Access Permissions
 - [ ] AWS IAM user/role with permissions for:
@@ -41,12 +41,17 @@ Before you deploy, you must have the following:
   - Lambda
   - API Gateway
   - S3
-  - [INSERT_ADDITIONAL_AWS_SERVICES]
-- [ ] [INSERT_ADDITIONAL_PERMISSIONS]
+  - DynamoDB
+  - Amplify
+  - Secrets Manager
+  - IAM (for role creation)
+  - Bedrock (model access)
+- [ ] Amazon Bedrock model access enabled for:
+  - `anthropic.claude-3-5-sonnet-20241022-v2:0`
+  - `amazon.titan-embed-text-v2:0`
 
 ### Software Dependencies
 - [ ] Git - [Install Git](https://git-scm.com/downloads)
-- [ ] [INSERT_ADDITIONAL_DEPENDENCIES]
 
 ---
 
@@ -68,7 +73,12 @@ Before you deploy, you must have the following:
    ```bash
    cdk bootstrap aws://[ACCOUNT_ID]/[REGION]
    ```
-   > **[PLACEHOLDER]** Replace `[ACCOUNT_ID]` with your AWS account ID and `[REGION]` with your deployment region
+   Replace `[ACCOUNT_ID]` with your AWS account ID and `[REGION]` with your deployment region (e.g., `us-east-1`)
+
+3. **Enable Bedrock Models**
+   - Navigate to AWS Console → Amazon Bedrock → Model access
+   - Request access to Claude 3.5 Sonnet and Titan Embeddings V2
+   - Wait for approval (usually instant)
 
 ### CLI Tools Installation
 
@@ -91,28 +101,9 @@ Before you deploy, you must have the following:
 
 ### Environment Configuration
 
-1. **Create environment configuration file**
+1. **No additional environment files needed**
    
-   [INSERT_ENV_CONFIGURATION_INSTRUCTIONS]
-   
-   ```bash
-   # Example: Create .env file
-   cp .env.example .env
-   ```
-
-2. **Configure required environment variables**
-   
-   [INSERT_ENV_VARIABLES_TABLE]
-   
-   | Variable | Description | Example |
-   |----------|-------------|---------|
-   | `[INSERT_VAR_1]` | [INSERT_DESCRIPTION] | [INSERT_EXAMPLE] |
-   | `[INSERT_VAR_2]` | [INSERT_DESCRIPTION] | [INSERT_EXAMPLE] |
-   | `[INSERT_VAR_3]` | [INSERT_DESCRIPTION] | [INSERT_EXAMPLE] |
-
-3. **[INSERT_ADDITIONAL_CONFIGURATION_STEPS]**
-   
-   > **Important**: [INSERT_IMPORTANT_NOTES]
+   All configuration is managed through CDK deployment outputs.
 
 ---
 
@@ -132,7 +123,7 @@ Before you deploy, you must have the following:
 
 3. **Deploy the backend stack**
    ```bash
-   cdk deploy
+   cdk deploy DocsChatbotStack
    ```
    
    When prompted:
@@ -141,50 +132,51 @@ Before you deploy, you must have the following:
 
 4. **Note the outputs**
    
-   After deployment, note down the following outputs:
-   - **API Endpoint**: `[INSERT_OUTPUT_NAME]`
-   - **[INSERT_ADDITIONAL_OUTPUT]**: [INSERT_DESCRIPTION]
-   
-   > **Important**: Save these values as they will be needed for frontend configuration
+   After deployment, save these outputs:
+   - **DocsBucketName**: S3 bucket for documentation
+   - **ChatApiUrl**: Chat API endpoint (use in frontend as NEXT_PUBLIC_CHAT_API_URL)
+   - **DocsTableName**: DynamoDB table name
 
 ### Frontend Deployment
 
-1. **Navigate to the frontend directory**
+The frontend needs to be deployed separately with the API URL from backend outputs.
+
+1. **Update Frontend Environment**
+   
+   Create `.env.local` in the frontend directory:
    ```bash
    cd frontend
+   echo "NEXT_PUBLIC_CHAT_API_URL=<ChatApiUrl-from-output>" > .env.local
    ```
 
-2. **Configure the frontend environment**
-   
-   [INSERT_FRONTEND_CONFIG_INSTRUCTIONS]
-   
+2. **Deploy to Vercel (Recommended)**
    ```bash
-   # Example: Update API endpoint
-   echo "NEXT_PUBLIC_API_URL=[YOUR_API_ENDPOINT]" >> .env.local
+   npm install -g vercel
+   vercel --prod
    ```
+   
+   Or connect your GitHub repo to Vercel and set the environment variable in the dashboard.
 
-3. **Build the frontend**
-   ```bash
-   npm run build
-   ```
+3. **Alternative: Deploy to AWS Amplify**
+   - Go to AWS Amplify Console
+   - Connect your GitHub repository
+   - Set build settings for Next.js
+   - Add environment variable: `NEXT_PUBLIC_CHAT_API_URL=<your-api-url>`
+   - Deploy
 
-4. **Deploy the frontend**
+4. **Upload Documentation Files**
    
-   [INSERT_FRONTEND_DEPLOYMENT_METHOD]
+   After backend deployment, upload your docs to trigger processing:
    
-   **Option A: Deploy to Vercel**
-   ```bash
-   npx vercel --prod
+   **Windows (PowerShell):**
+   ```powershell
+   .\scripts\upload-docs.ps1 -BucketName <DocsBucketName-from-output>
    ```
    
-   **Option B: Deploy to AWS Amplify**
+   **Linux/Mac:**
    ```bash
-   [INSERT_AMPLIFY_COMMANDS]
-   ```
-   
-   **Option C: [INSERT_ALTERNATIVE_DEPLOYMENT]**
-   ```bash
-   [INSERT_COMMANDS]
+   chmod +x scripts/upload-docs.sh
+   ./scripts/upload-docs.sh <DocsBucketName-from-output>
    ```
 
 ---
@@ -195,33 +187,36 @@ Before you deploy, you must have the following:
 
 1. **Check CloudFormation stack status**
    ```bash
-   aws cloudformation describe-stacks --stack-name [INSERT_STACK_NAME]
+   aws cloudformation describe-stacks --stack-name BackendStack
    ```
    
    Expected status: `CREATE_COMPLETE` or `UPDATE_COMPLETE`
 
-2. **Test API endpoint**
+2. **Test Chat API endpoint**
    ```bash
-   curl -X GET [INSERT_API_ENDPOINT]/[INSERT_TEST_PATH]
+   curl -X POST <ChatApiUrl-from-output> -H "Content-Type: application/json" -d "{\"query\":\"What is this project about?\"}"
    ```
    
-   Expected response: [INSERT_EXPECTED_RESPONSE]
+   Expected response: JSON with `response` and `sources` fields
 
 3. **Check Lambda functions**
    ```bash
-   aws lambda list-functions --query "Functions[?contains(FunctionName, '[INSERT_FUNCTION_PREFIX]')]"
+   aws lambda list-functions --query "Functions[?contains(FunctionName, 'BackendStack')]"
    ```
+   
+   Should show `ProcessDocsFunction` and `ChatFunction`
 
 ### Verify Frontend Deployment
 
 1. **Access the application**
    
-   Navigate to: `[INSERT_FRONTEND_URL]`
+   Navigate to your deployed frontend URL (Vercel or Amplify)
 
 2. **Test basic functionality**
-   - [ ] [INSERT_TEST_CASE_1]
-   - [ ] [INSERT_TEST_CASE_2]
-   - [ ] [INSERT_TEST_CASE_3]
+   - [ ] Chat interface loads without errors
+   - [ ] Can type and submit questions
+   - [ ] Receives responses from the chatbot
+   - [ ] Sources are displayed with responses
 
 ---
 
@@ -229,19 +224,35 @@ Before you deploy, you must have the following:
 
 ### Common Issues
 
-#### Issue: [INSERT_COMMON_ISSUE_1]
-**Symptoms**: [INSERT_SYMPTOMS]
+#### Issue: Bedrock Access Denied
+**Symptoms**: Lambda functions fail with "AccessDeniedException" for Bedrock
 
 **Solution**:
-```bash
-[INSERT_SOLUTION_COMMANDS]
-```
+- Navigate to AWS Console → Amazon Bedrock → Model access
+- Enable access to Claude 3.5 Sonnet and Titan Embeddings V2
+- Wait a few minutes for permissions to propagate
 
-#### Issue: [INSERT_COMMON_ISSUE_2]
-**Symptoms**: [INSERT_SYMPTOMS]
+#### Issue: No Chat Responses
+**Symptoms**: Chat returns "could not find relevant information"
 
 **Solution**:
-[INSERT_SOLUTION_STEPS]
+1. Verify docs were uploaded to S3:
+   ```bash
+   aws s3 ls s3://<bucket-name>/docs/
+   ```
+2. Check DynamoDB table has items:
+   ```bash
+   aws dynamodb scan --table-name <DocsTableName> --select COUNT
+   ```
+3. Check CloudWatch logs for process-docs Lambda
+
+#### Issue: Amplify Build Fails
+**Symptoms**: Amplify build shows failed status
+
+**Solution**:
+- Check build logs in AWS Console → Amplify → Build history
+- Verify `NEXT_PUBLIC_CHAT_API_URL` environment variable is set
+- Ensure the API URL ends with `/chat` (e.g., `https://xxx.execute-api.us-west-2.amazonaws.com/prod/chat`)
 
 #### Issue: CDK Bootstrap Error
 **Symptoms**: Error message about CDK not being bootstrapped
@@ -270,7 +281,11 @@ cd backend
 cdk destroy
 ```
 
-> **Warning**: This will delete all resources created by this stack. Make sure to backup any important data before proceeding.
+> **Warning**: S3 bucket and DynamoDB table have RETAIN policy and must be manually deleted:
+```bash
+aws s3 rb s3://<bucket-name> --force
+aws dynamodb delete-table --table-name <table-name>
+```
 
 ---
 

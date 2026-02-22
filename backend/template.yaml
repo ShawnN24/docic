@@ -1,0 +1,529 @@
+Resources:
+  DocsBucketECEA003F:
+    Type: AWS::S3::Bucket
+    Properties:
+      CorsConfiguration:
+        CorsRules:
+          - AllowedHeaders:
+              - "*"
+            AllowedMethods:
+              - GET
+              - PUT
+            AllowedOrigins:
+              - "*"
+    UpdateReplacePolicy: Retain
+    DeletionPolicy: Retain
+    Metadata:
+      aws:cdk:path: DocsChatbotStack/DocsBucket/Resource
+  DocsBucketPolicy7BCF1FB7:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket:
+        Ref: DocsBucketECEA003F
+      PolicyDocument:
+        Statement:
+          - Action: s3:*
+            Condition:
+              Bool:
+                aws:SecureTransport: "false"
+            Effect: Deny
+            Principal:
+              AWS: "*"
+            Resource:
+              - Fn::GetAtt:
+                  - DocsBucketECEA003F
+                  - Arn
+              - Fn::Join:
+                  - ""
+                  - - Fn::GetAtt:
+                        - DocsBucketECEA003F
+                        - Arn
+                    - /*
+        Version: "2012-10-17"
+    Metadata:
+      aws:cdk:path: DocsChatbotStack/DocsBucket/Policy/Resource
+  DocsBucketNotificationsDC13BBE9:
+    Type: Custom::S3BucketNotifications
+    Properties:
+      ServiceToken:
+        Fn::GetAtt:
+          - BucketNotificationsHandler050a0587b7544547bf325f094a3db8347ECC3691
+          - Arn
+      BucketName:
+        Ref: DocsBucketECEA003F
+      NotificationConfiguration:
+        LambdaFunctionConfigurations:
+          - Events:
+              - s3:ObjectCreated:*
+            Filter:
+              Key:
+                FilterRules:
+                  - Name: prefix
+                    Value: docs/
+            LambdaFunctionArn:
+              Fn::GetAtt:
+                - ProcessDocsFunction9EBF9CC4
+                - Arn
+      Managed: true
+      SkipDestinationValidation: false
+    DependsOn:
+      - DocsBucketAllowBucketNotificationsToDocsChatbotStackProcessDocsFunction86E1044C1AD23804
+      - DocsBucketPolicy7BCF1FB7
+    Metadata:
+      aws:cdk:path: DocsChatbotStack/DocsBucket/Notifications/Resource
+  DocsBucketAllowBucketNotificationsToDocsChatbotStackProcessDocsFunction86E1044C1AD23804:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName:
+        Fn::GetAtt:
+          - ProcessDocsFunction9EBF9CC4
+          - Arn
+      Principal: s3.amazonaws.com
+      SourceAccount: "756493389182"
+      SourceArn:
+        Fn::GetAtt:
+          - DocsBucketECEA003F
+          - Arn
+    Metadata:
+      aws:cdk:path: DocsChatbotStack/DocsBucket/AllowBucketNotificationsToDocsChatbotStackProcessDocsFunction86E1044C
+  DocsTableB13D5617:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      BillingMode: PAY_PER_REQUEST
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      SSESpecification:
+        SSEEnabled: true
+    UpdateReplacePolicy: Retain
+    DeletionPolicy: Retain
+    Metadata:
+      aws:cdk:path: DocsChatbotStack/DocsTable/Resource
+  ProcessDocsFunctionServiceRoleC1E183B3:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Statement:
+          - Action: sts:AssumeRole
+            Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+        Version: "2012-10-17"
+      ManagedPolicyArns:
+        - Fn::Join:
+            - ""
+            - - "arn:"
+              - Ref: AWS::Partition
+              - :iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+    Metadata:
+      aws:cdk:path: DocsChatbotStack/ProcessDocsFunction/ServiceRole/Resource
+  ProcessDocsFunctionServiceRoleDefaultPolicy6D236E76:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyDocument:
+        Statement:
+          - Action:
+              - dynamodb:BatchGetItem
+              - dynamodb:BatchWriteItem
+              - dynamodb:ConditionCheckItem
+              - dynamodb:DeleteItem
+              - dynamodb:DescribeTable
+              - dynamodb:GetItem
+              - dynamodb:GetRecords
+              - dynamodb:GetShardIterator
+              - dynamodb:PutItem
+              - dynamodb:Query
+              - dynamodb:Scan
+              - dynamodb:UpdateItem
+            Effect: Allow
+            Resource:
+              - Fn::GetAtt:
+                  - DocsTableB13D5617
+                  - Arn
+              - Ref: AWS::NoValue
+          - Action:
+              - s3:GetBucket*
+              - s3:GetObject*
+              - s3:List*
+            Effect: Allow
+            Resource:
+              - Fn::GetAtt:
+                  - DocsBucketECEA003F
+                  - Arn
+              - Fn::Join:
+                  - ""
+                  - - Fn::GetAtt:
+                        - DocsBucketECEA003F
+                        - Arn
+                    - /*
+          - Action: bedrock:InvokeModel
+            Effect: Allow
+            Resource: arn:aws:bedrock:us-west-2::foundation-model/amazon.titan-embed-text-v2:0
+        Version: "2012-10-17"
+      PolicyName: ProcessDocsFunctionServiceRoleDefaultPolicy6D236E76
+      Roles:
+        - Ref: ProcessDocsFunctionServiceRoleC1E183B3
+    Metadata:
+      aws:cdk:path: DocsChatbotStack/ProcessDocsFunction/ServiceRole/DefaultPolicy/Resource
+  ProcessDocsFunction9EBF9CC4:
+    Type: AWS::Lambda::Function
+    Properties:
+      Architectures:
+        - x86_64
+      Code:
+        S3Bucket: cdk-hnb659fds-assets-756493389182-us-west-2
+        S3Key: d5f1f7be188f73daae8e5e2c70bc4f33466296638599867a220ae24d60586266.zip
+      Environment:
+        Variables:
+          DOCS_TABLE_NAME:
+            Ref: DocsTableB13D5617
+          DOCS_BUCKET_NAME:
+            Ref: DocsBucketECEA003F
+      Handler: index.lambda_handler
+      Role:
+        Fn::GetAtt:
+          - ProcessDocsFunctionServiceRoleC1E183B3
+          - Arn
+      Runtime: python3.12
+      Timeout: 300
+    DependsOn:
+      - ProcessDocsFunctionServiceRoleDefaultPolicy6D236E76
+      - ProcessDocsFunctionServiceRoleC1E183B3
+    Metadata:
+      aws:cdk:path: DocsChatbotStack/ProcessDocsFunction/Resource
+      aws:asset:path: asset.d5f1f7be188f73daae8e5e2c70bc4f33466296638599867a220ae24d60586266
+      aws:asset:is-bundled: false
+      aws:asset:property: Code
+  ProcessDocsFunctionLogGroup1C5820A3:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName:
+        Fn::Join:
+          - ""
+          - - /aws/lambda/
+            - Ref: ProcessDocsFunction9EBF9CC4
+      RetentionInDays: 731
+    UpdateReplacePolicy: Retain
+    DeletionPolicy: Retain
+    Metadata:
+      aws:cdk:path: DocsChatbotStack/ProcessDocsFunction/LogGroup/Resource
+  BucketNotificationsHandler050a0587b7544547bf325f094a3db834RoleB6FB88EC:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Statement:
+          - Action: sts:AssumeRole
+            Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+        Version: "2012-10-17"
+      ManagedPolicyArns:
+        - Fn::Join:
+            - ""
+            - - "arn:"
+              - Ref: AWS::Partition
+              - :iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+    Metadata:
+      aws:cdk:path: DocsChatbotStack/BucketNotificationsHandler050a0587b7544547bf325f094a3db834/Role/Resource
+  BucketNotificationsHandler050a0587b7544547bf325f094a3db834RoleDefaultPolicy2CF63D36:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyDocument:
+        Statement:
+          - Action: s3:PutBucketNotification
+            Effect: Allow
+            Resource:
+              Fn::GetAtt:
+                - DocsBucketECEA003F
+                - Arn
+        Version: "2012-10-17"
+      PolicyName: BucketNotificationsHandler050a0587b7544547bf325f094a3db834RoleDefaultPolicy2CF63D36
+      Roles:
+        - Ref: BucketNotificationsHandler050a0587b7544547bf325f094a3db834RoleB6FB88EC
+    Metadata:
+      aws:cdk:path: DocsChatbotStack/BucketNotificationsHandler050a0587b7544547bf325f094a3db834/Role/DefaultPolicy/Resource
+  BucketNotificationsHandler050a0587b7544547bf325f094a3db8347ECC3691:
+    Type: AWS::Lambda::Function
+    Properties:
+      Description: AWS CloudFormation handler for "Custom::S3BucketNotifications" resources (@aws-cdk/aws-s3)
+      Code:
+        ZipFile: |-
+          import boto3  # type: ignore
+          import json
+          import logging
+          import urllib.request
+
+          s3 = boto3.client("s3")
+
+          EVENTBRIDGE_CONFIGURATION = 'EventBridgeConfiguration'
+          CONFIGURATION_TYPES = ["TopicConfigurations", "QueueConfigurations", "LambdaFunctionConfigurations"]
+
+          def handler(event: dict, context):
+            response_status = "SUCCESS"
+            error_message = ""
+            try:
+              props = event["ResourceProperties"]
+              notification_configuration = props["NotificationConfiguration"]
+              managed = props.get('Managed', 'true').lower() == 'true'
+              skipDestinationValidation = props.get('SkipDestinationValidation', 'false').lower() == 'true'
+              stack_id = event['StackId']
+              old = event.get("OldResourceProperties", {}).get("NotificationConfiguration", {})
+              if managed:
+                config = handle_managed(event["RequestType"], notification_configuration)
+              else:
+                config = handle_unmanaged(props["BucketName"], stack_id, event["RequestType"], notification_configuration, old)
+              s3.put_bucket_notification_configuration(Bucket=props["BucketName"], NotificationConfiguration=config, SkipDestinationValidation=skipDestinationValidation)
+            except Exception as e:
+              logging.exception("Failed to put bucket notification configuration")
+              response_status = "FAILED"
+              error_message = f"Error: {str(e)}. "
+            finally:
+              submit_response(event, context, response_status, error_message)
+
+          def handle_managed(request_type, notification_configuration):
+            if request_type == 'Delete':
+              return {}
+            return notification_configuration
+
+          def handle_unmanaged(bucket, stack_id, request_type, notification_configuration, old):
+            def get_id(n):
+              n['Id'] = ''
+              sorted_notifications = sort_filter_rules(n)
+              strToHash=json.dumps(sorted_notifications, sort_keys=True).replace('"Name": "prefix"', '"Name": "Prefix"').replace('"Name": "suffix"', '"Name": "Suffix"')
+              return f"{stack_id}-{hash(strToHash)}"
+            def with_id(n):
+              n['Id'] = get_id(n)
+              return n
+
+            external_notifications = {}
+            existing_notifications = s3.get_bucket_notification_configuration(Bucket=bucket)
+            for t in CONFIGURATION_TYPES:
+              if request_type == 'Update':
+                  old_incoming_ids = [get_id(n) for n in old.get(t, [])]
+                  external_notifications[t] = [n for n in existing_notifications.get(t, []) if not get_id(n) in old_incoming_ids]      
+              elif request_type == 'Delete':
+                  external_notifications[t] = [n for n in existing_notifications.get(t, []) if not n['Id'].startswith(f"{stack_id}-")]
+              elif request_type == 'Create':
+                  external_notifications[t] = [n for n in existing_notifications.get(t, [])]
+            if EVENTBRIDGE_CONFIGURATION in existing_notifications:
+              external_notifications[EVENTBRIDGE_CONFIGURATION] = existing_notifications[EVENTBRIDGE_CONFIGURATION]
+
+            if request_type == 'Delete':
+              return external_notifications
+
+            notifications = {}
+            for t in CONFIGURATION_TYPES:
+              external = external_notifications.get(t, [])
+              incoming = [with_id(n) for n in notification_configuration.get(t, [])]
+              notifications[t] = external + incoming
+
+            if EVENTBRIDGE_CONFIGURATION in notification_configuration:
+              notifications[EVENTBRIDGE_CONFIGURATION] = notification_configuration[EVENTBRIDGE_CONFIGURATION]
+            elif EVENTBRIDGE_CONFIGURATION in external_notifications:
+              notifications[EVENTBRIDGE_CONFIGURATION] = external_notifications[EVENTBRIDGE_CONFIGURATION]
+
+            return notifications
+
+          def submit_response(event: dict, context, response_status: str, error_message: str):
+            response_body = json.dumps(
+              {
+                "Status": response_status,
+                "Reason": f"{error_message}See the details in CloudWatch Log Stream: {context.log_stream_name}",
+                "PhysicalResourceId": event.get("PhysicalResourceId") or event["LogicalResourceId"],
+                "StackId": event["StackId"],
+                "RequestId": event["RequestId"],
+                "LogicalResourceId": event["LogicalResourceId"],
+                "NoEcho": False,
+              }
+            ).encode("utf-8")
+            headers = {"content-type": "", "content-length": str(len(response_body))}
+            try:
+              req = urllib.request.Request(url=event["ResponseURL"], headers=headers, data=response_body, method="PUT")
+              with urllib.request.urlopen(req) as response:
+                print(response.read().decode("utf-8"))
+              print("Status code: " + response.reason)
+            except Exception as e:
+                print("send(..) failed executing request.urlopen(..): " + str(e))
+
+          def sort_filter_rules(json_obj):
+            if not isinstance(json_obj, dict):
+                return json_obj
+            for key, value in json_obj.items():
+                if isinstance(value, dict):
+                    json_obj[key] = sort_filter_rules(value)
+                elif isinstance(value, list):
+                    json_obj[key] = [sort_filter_rules(item) for item in value]
+            if "Filter" in json_obj and "Key" in json_obj["Filter"] and "FilterRules" in json_obj["Filter"]["Key"]:
+                filter_rules = json_obj["Filter"]["Key"]["FilterRules"]
+                sorted_filter_rules = sorted(filter_rules, key=lambda x: x["Name"])
+                json_obj["Filter"]["Key"]["FilterRules"] = sorted_filter_rules
+            return json_obj
+      Handler: index.handler
+      Role:
+        Fn::GetAtt:
+          - BucketNotificationsHandler050a0587b7544547bf325f094a3db834RoleB6FB88EC
+          - Arn
+      Runtime: python3.13
+      Timeout: 300
+    DependsOn:
+      - BucketNotificationsHandler050a0587b7544547bf325f094a3db834RoleDefaultPolicy2CF63D36
+      - BucketNotificationsHandler050a0587b7544547bf325f094a3db834RoleB6FB88EC
+    Metadata:
+      aws:cdk:path: DocsChatbotStack/BucketNotificationsHandler050a0587b7544547bf325f094a3db834/Resource
+  ChatFunctionServiceRole544D50A9:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Statement:
+          - Action: sts:AssumeRole
+            Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+        Version: "2012-10-17"
+      ManagedPolicyArns:
+        - Fn::Join:
+            - ""
+            - - "arn:"
+              - Ref: AWS::Partition
+              - :iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+    Metadata:
+      aws:cdk:path: DocsChatbotStack/ChatFunction/ServiceRole/Resource
+  ChatFunctionServiceRoleDefaultPolicy8AB4563A:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyDocument:
+        Statement:
+          - Action:
+              - dynamodb:BatchGetItem
+              - dynamodb:ConditionCheckItem
+              - dynamodb:DescribeTable
+              - dynamodb:GetItem
+              - dynamodb:GetRecords
+              - dynamodb:GetShardIterator
+              - dynamodb:Query
+              - dynamodb:Scan
+            Effect: Allow
+            Resource:
+              - Fn::GetAtt:
+                  - DocsTableB13D5617
+                  - Arn
+              - Ref: AWS::NoValue
+          - Action: bedrock:InvokeModel
+            Effect: Allow
+            Resource:
+              - arn:aws:bedrock:us-west-2::foundation-model/amazon.titan-embed-text-v2:0
+              - arn:aws:bedrock:us-west-2::foundation-model/anthropic.claude-3-5-sonnet-20240620-v1:0
+        Version: "2012-10-17"
+      PolicyName: ChatFunctionServiceRoleDefaultPolicy8AB4563A
+      Roles:
+        - Ref: ChatFunctionServiceRole544D50A9
+    Metadata:
+      aws:cdk:path: DocsChatbotStack/ChatFunction/ServiceRole/DefaultPolicy/Resource
+  ChatFunction3D7C447E:
+    Type: AWS::Lambda::Function
+    Properties:
+      Architectures:
+        - x86_64
+      Code:
+        S3Bucket: cdk-hnb659fds-assets-756493389182-us-west-2
+        S3Key: b93429fbaa798725f3fbcbb61c00bafca46659d17c3a21d6fdf4ae47e0a19b85.zip
+      Environment:
+        Variables:
+          DOCS_TABLE_NAME:
+            Ref: DocsTableB13D5617
+      Handler: index.lambda_handler
+      Role:
+        Fn::GetAtt:
+          - ChatFunctionServiceRole544D50A9
+          - Arn
+      Runtime: python3.12
+      Timeout: 120
+    DependsOn:
+      - ChatFunctionServiceRoleDefaultPolicy8AB4563A
+      - ChatFunctionServiceRole544D50A9
+    Metadata:
+      aws:cdk:path: DocsChatbotStack/ChatFunction/Resource
+      aws:asset:path: asset.b93429fbaa798725f3fbcbb61c00bafca46659d17c3a21d6fdf4ae47e0a19b85
+      aws:asset:is-bundled: false
+      aws:asset:property: Code
+  ChatFunctionLogGroup78EC98F5:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName:
+        Fn::Join:
+          - ""
+          - - /aws/lambda/
+            - Ref: ChatFunction3D7C447E
+      RetentionInDays: 731
+    UpdateReplacePolicy: Retain
+    DeletionPolicy: Retain
+    Metadata:
+      aws:cdk:path: DocsChatbotStack/ChatFunction/LogGroup/Resource
+  ChatFunctionFunctionUrl85FDC611:
+    Type: AWS::Lambda::Url
+    Properties:
+      AuthType: NONE
+      Cors:
+        AllowHeaders:
+          - Content-Type
+          - Authorization
+        AllowMethods:
+          - POST
+          - OPTIONS
+        AllowOrigins:
+          - "*"
+      TargetFunctionArn:
+        Fn::GetAtt:
+          - ChatFunction3D7C447E
+          - Arn
+    Metadata:
+      aws:cdk:path: DocsChatbotStack/ChatFunction/FunctionUrl/Resource
+  ChatFunctioninvokefunctionurlE2D45C7F:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunctionUrl
+      FunctionName:
+        Fn::GetAtt:
+          - ChatFunction3D7C447E
+          - Arn
+      FunctionUrlAuthType: NONE
+      Principal: "*"
+    Metadata:
+      aws:cdk:path: DocsChatbotStack/ChatFunction/invoke-function-url
+  CDKMetadata:
+    Type: AWS::CDK::Metadata
+    Properties:
+      Analytics: v2:deflate64:H4sIAAAAAAAA/91VXW/bIBT9LeWxol4/tD3kze28rlqTeLGjabKiiMCNQ4shAtwqQv7vFfijqapl09Sp0p6Aey/3nns4wHl0fvYxOj0ij+aEsvsTwVeRyyyh95g8mqUzF5G7rOk92MIhkGulKWTZLRpZXQNGGir1QESqBKc7NEIaLOESYUSVNmhUOESEUI/AxmA3inkTuk5yhFE6z9EC9+6p5iWXBo3QMRqMX4Ew0K2xWTTYIcLYldJmVgt40+Q4eI7Rolngq7VsG8bt0PZWOLQKyw7Nc1jr74IviYFi0WBBqhUjkbtayxR0xY3hSuIvtaSWK1k4pGtpeQUdpg2RTIDuVlSx3uFjVG176JpuuAVqa90HgHzgWskKZIesZSnZNxdDd79zvg+qQGbPzUDSXIvCoXW36mvVdpPvtr7OZDpJBqG5g2e9p490mnmBTNP8ZjrJ9kTyQg8tpLkWDWY7SSrFVpHLyUpA4dCWaMs9pm+w85UlGRizLbTMK8oobQ9HrLgQXJbjltg0/rlMk9lylnyfJwHkLy8XSKp3246W+Ee2HMeT+Dr53OkyAG0wJ1XkZipgJsbUFbDLAGeruaR8S0RMqarlcI4hxm+InylvMKqIJCWwAINDe6v3bbtYy5d3NFdpX6IHX7jOay2hmxspuITBN2jzoPNw3sPev26/yz3e7/fdGPivDzFI1wPH3Yvr++nT5cp7XlV5bWYss8SCf2LMC3X8sfnNyv5j/IGvlqoGm4slMQasiWI/YKFKE7lbVV5rVW8Lh0Q3nfRPkU/72hiS9tuaJhwJGFVrCrif9A/38GniUDOzpOSy9Fumtd3WtsFSMYjuzIeH89Po7FN0enRnOD/pPplo1o5Pq1CcpoIIAAA=
+    Metadata:
+      aws:cdk:path: DocsChatbotStack/CDKMetadata/Default
+Outputs:
+  DocsBucketName:
+    Description: S3 bucket for documentation storage
+    Value:
+      Ref: DocsBucketECEA003F
+  DocsTableName:
+    Description: DynamoDB table for document metadata
+    Value:
+      Ref: DocsTableB13D5617
+  ChatApiUrl:
+    Description: Chat API endpoint URL - use this in your frontend NEXT_PUBLIC_CHAT_API_URL
+    Value:
+      Fn::GetAtt:
+        - ChatFunctionFunctionUrl85FDC611
+        - FunctionUrl
+Parameters:
+  BootstrapVersion:
+    Type: AWS::SSM::Parameter::Value<String>
+    Default: /cdk-bootstrap/hnb659fds/version
+    Description: Version of the CDK Bootstrap resources in this environment, automatically retrieved from SSM Parameter Store. [cdk:skip]
+
